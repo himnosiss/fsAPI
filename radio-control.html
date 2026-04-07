@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radio Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0a0a0a;
+    --surface:  #121212;
+    --surface2: #1a1a1a;
+    --border:   rgba(255,255,255,0.07);
+    --green:    #1db954;
+    --green-dim:#0d6b2f;
+    --green-glow: rgba(29,185,84,0.18);
+    --text:     #e8e8e8;
+    --muted:    #4a4a4a;
+    --muted2:   #2e2e2e;
+    --red:      #e74c3c;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 64px;
+    /* subtle noise texture */
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  }
+
+  .container { width: 100%; max-width: 460px; }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    padding: 0 4px;
+  }
+  .header-logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .header-logo span { color: var(--green); }
+  .header-freq {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.025) 0%, transparent 60%);
+    pointer-events: none;
+    border-radius: inherit;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  /* ── NOW PLAYING ── */
+  .now-playing { text-align: center; padding: 28px 24px 24px; }
+
+  .np-signal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .signal-bar {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--muted2);
+    animation: none;
+  }
+  .signal-bar:nth-child(1) { height: 8px; }
+  .signal-bar:nth-child(2) { height: 14px; }
+  .signal-bar:nth-child(3) { height: 20px; }
+  .signal-bar:nth-child(4) { height: 14px; }
+  .signal-bar:nth-child(5) { height: 8px; }
+  .signal-bar.active { background: var(--green); }
+  .signal-bar.active:nth-child(1) { animation: pulse 1.1s ease-in-out infinite; animation-delay: 0.0s; }
+  .signal-bar.active:nth-child(2) { animation: pulse 1.1s ease-in-out infinite; animation-delay: 0.15s; }
+  .signal-bar.active:nth-child(3) { animation: pulse 1.1s ease-in-out infinite; animation-delay: 0.3s; }
+  .signal-bar.active:nth-child(4) { animation: pulse 1.1s ease-in-out infinite; animation-delay: 0.15s; }
+  .signal-bar.active:nth-child(5) { animation: pulse 1.1s ease-in-out infinite; animation-delay: 0.0s; }
+
+  @keyframes pulse {
+    0%, 100% { transform: scaleY(0.5); opacity: 0.5; }
+    50%       { transform: scaleY(1.3); opacity: 1; }
+  }
+
+  .np-status {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .np-status.live { color: var(--green); }
+
+  .np-station {
+    font-family: var(--sans);
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.2;
+  }
+  .np-track {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 18px;
+  }
+
+  /* ── CONTROLS ── */
+  .controls-wrap { padding: 20px 24px; }
+
+  .ctrl-main {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  .btn-power {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-power:hover { border-color: var(--green); color: var(--green); }
+  .btn-power.on {
+    background: var(--green);
+    border-color: var(--green);
+    color: #000;
+    box-shadow: 0 0 20px var(--green-glow), 0 0 40px rgba(29,185,84,0.08);
+  }
+  .btn-power:active { transform: scale(0.92); }
+
+  .vol-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .vol-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .vol-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .vol-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--green);
+    min-width: 24px;
+    text-align: right;
+  }
+
+  .slider-track {
+    position: relative;
+    height: 4px;
+    background: var(--muted2);
+    border-radius: 2px;
+  }
+  .slider-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: var(--green);
+    border-radius: 2px;
+    pointer-events: none;
+    transition: width 0.05s;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    position: absolute;
+    inset: -8px 0;
+    width: 100%;
+    height: 20px;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    transition: transform 0.1s;
+  }
+  input[type=range]:active::-webkit-slider-thumb { transform: scale(1.2); }
+
+  .btn-mute {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-mute:hover { border-color: var(--muted); color: var(--text); }
+  .btn-mute.muted { border-color: var(--red); color: var(--red); background: rgba(231,76,60,0.1); }
+  .btn-mute:active { transform: scale(0.92); }
+
+  .ctrl-nav {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+  }
+  .btn-nav {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-nav:hover { border-color: var(--text); color: var(--text); }
+  .btn-nav:active { transform: scale(0.88); }
+
+  /* ── SEARCH ── */
+  .search-wrap { padding: 20px 24px; }
+
+  .search-input-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    color: var(--muted);
+    font-size: 14px;
+    pointer-events: none;
+    transition: color 0.2s;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 400;
+    padding: 11px 40px 11px 40px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus {
+    border-color: rgba(29,185,84,0.4);
+    box-shadow: 0 0 0 3px rgba(29,185,84,0.08);
+  }
+  .search-input:focus + .search-icon,
+  .search-input-row:focus-within .search-icon { color: var(--green); }
+  .search-clear {
+    position: absolute;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+    line-height: 1;
+    display: none;
+    transition: color 0.15s;
+  }
+  .search-clear:hover { color: var(--text); }
+
+  /* results */
+  .search-results {
+    margin-top: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 300px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted2) transparent;
+  }
+  .search-results.visible { display: flex; }
+
+  .result-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.1s;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    width: 100%;
+  }
+  .result-item:hover { background: var(--surface); }
+  .result-item:active { transform: scale(0.99); }
+  .result-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--muted2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+    color: var(--muted);
+  }
+  .result-name {
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .result-play {
+    font-size: 11px;
+    color: var(--green);
+    opacity: 0;
+    transition: opacity 0.15s;
+    font-family: var(--mono);
+  }
+  .result-item:hover .result-play { opacity: 1; }
+
+  .search-empty {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+    display: none;
+  }
+  .search-loading {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 16px;
+    letter-spacing: 0.1em;
+    display: none;
+  }
+  .search-loading::after {
+    content: '';
+    animation: dots 1.2s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0%   { content: ''; }
+    25%  { content: '.'; }
+    50%  { content: '..'; }
+    75%  { content: '...'; }
+  }
+
+  /* ── RECENT ── */
+  .recent-wrap { padding: 20px 24px; }
+  .recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.1s;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    width: 100%;
+  }
+  .recent-item:hover { background: var(--surface); }
+  .recent-item:active { transform: scale(0.99); }
+  .recent-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted2);
+    flex-shrink: 0;
+  }
+  .recent-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recent-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .recent-remove {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  .recent-item:hover .recent-remove { display: flex; }
+  .recent-remove:hover { background: rgba(231,76,60,0.15); color: var(--red); }
+  .recent-empty {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 16px 0 4px;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── MODE ── */
+  .mode-wrap { padding: 20px 24px; }
+  .mode-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .mode-btn {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 14px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+  .mode-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
+  .mode-btn:active { transform: scale(0.95); }
+  .mode-btn.active {
+    background: rgba(29,185,84,0.12);
+    color: var(--green);
+    border-color: rgba(29,185,84,0.35);
+  }
+
+  /* ── PRESETS ── */
+  .presets-wrap { padding: 20px 24px; }
+  .preset-list { display: flex; flex-direction: column; gap: 2px; }
+  .preset-btn {
+    background: transparent;
+    color: var(--text);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 10px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: background 0.1s;
+    width: 100%;
+  }
+  .preset-btn:hover { background: var(--surface); }
+  .preset-btn.active { background: rgba(29,185,84,0.1); color: var(--green); }
+  .preset-btn:active { transform: scale(0.99); }
+  .preset-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    min-width: 16px;
+    text-align: center;
+  }
+  .preset-btn.active .preset-num { color: rgba(29,185,84,0.6); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.3s;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .toast.error { border-color: rgba(231,76,60,0.4); color: var(--red); }
+  .toast.success { border-color: rgba(29,185,84,0.4); color: var(--green); }
+
+  /* ── SETUP ── */
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .setup-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted2);
+    flex-shrink: 0;
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  .setup-indicator.connected {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green-glow);
+  }
+  .setup-indicator.error { background: var(--red); }
+  .setup-info { flex: 1; min-width: 0; }
+  .setup-device {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .setup-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .btn-setup-edit {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-setup-edit:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+  /* setup modal */
+  .setup-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .setup-overlay.open { display: flex; }
+  .setup-modal {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .setup-modal-title {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .setup-modal-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .setup-field { margin-bottom: 16px; }
+  .setup-field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .setup-field input {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .setup-field input:focus { border-color: rgba(29,185,84,0.4); }
+  .setup-field input::placeholder { color: var(--muted); }
+  .setup-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn-setup-cancel {
+    flex: 1;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-setup-cancel:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+  .btn-setup-save {
+    flex: 2;
+    background: var(--green);
+    border: none;
+    border-radius: 10px;
+    color: #000;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-setup-save:hover { opacity: 0.88; }
+  .btn-setup-save:active { transform: scale(0.97); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--muted2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- SETUP BAR -->
+  <div class="setup-card">
+    <div class="setup-indicator" id="setup-indicator"></div>
+    <div class="setup-info">
+      <div class="setup-device" id="setup-device-label">—</div>
+      <div class="setup-sub" id="setup-sub-label">not connected</div>
+    </div>
+    <button class="btn-setup-edit" onclick="openSetup()">configure</button>
+  </div>
+
+  <!-- SETUP MODAL -->
+  <div class="setup-overlay" id="setup-overlay">
+    <div class="setup-modal">
+      <div class="setup-modal-title">Device setup</div>
+      <div class="setup-modal-sub">Find the radio IP in your router or in the radio's Network Info menu.</div>
+      <div class="setup-field">
+        <label>Radio IP address</label>
+        <input type="text" id="setup-input-ip" placeholder="192.168.1.100" />
+      </div>
+      <div class="setup-field">
+        <label>PIN (default: 1234)</label>
+        <input type="text" id="setup-input-pin" placeholder="1234" maxlength="8" />
+      </div>
+      <div class="setup-actions">
+        <button class="btn-setup-cancel" onclick="closeSetup()">Cancel</button>
+        <button class="btn-setup-save" onclick="saveSetup()">Save &amp; connect</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="header">
+    <div class="header-logo"><span>●</span> RADIO</div>
+    <div class="header-freq" id="header-freq"></div>
+  </div>
+
+  <!-- NOW PLAYING -->
+  <div class="card now-playing">
+    <div class="np-signal" id="np-signal">
+      <div class="signal-bar" id="bar1"></div>
+      <div class="signal-bar" id="bar2"></div>
+      <div class="signal-bar" id="bar3"></div>
+      <div class="signal-bar" id="bar4"></div>
+      <div class="signal-bar" id="bar5"></div>
+    </div>
+    <div class="np-status" id="np-status">loading</div>
+    <div class="np-station" id="np-station">—</div>
+    <div class="np-track" id="np-track"></div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="card controls-wrap">
+    <div class="ctrl-main">
+      <button class="btn-power" id="btn-power" onclick="togglePower()" title="Power">⏻</button>
+      <div class="vol-group">
+        <div class="vol-header">
+          <span class="vol-title">Volume</span>
+          <span class="vol-num" id="vol-display">—</span>
+        </div>
+        <div class="slider-track">
+          <div class="slider-fill" id="slider-fill"></div>
+          <input type="range" id="vol-slider" min="0" max="32" value="16" oninput="setVolume(this.value)">
+        </div>
+      </div>
+      <button class="btn-mute" id="btn-mute" onclick="toggleMute()" title="Mute">🔇</button>
+    </div>
+    <div class="ctrl-nav">
+      <button class="btn-nav" onclick="prevPreset()" title="Previous">⏮</button>
+      <button class="btn-nav" onclick="nextPreset()" title="Next">⏭</button>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <div class="card search-wrap">
+    <div class="section-label">Search stations</div>
+    <div class="search-input-row">
+      <span class="search-icon">⌕</span>
+      <input
+        type="text"
+        class="search-input"
+        id="search-input"
+        placeholder="Station name..."
+        autocomplete="off"
+        oninput="onSearchInput()"
+      >
+      <button class="search-clear" id="search-clear" onclick="clearSearch()">×</button>
+    </div>
+    <div class="search-loading" id="search-loading">searching</div>
+    <div class="search-empty" id="search-empty">No stations found</div>
+    <div class="search-results" id="search-results"></div>
+  </div>
+
+  <!-- RECENTLY LISTENED -->
+  <div class="card recent-wrap">
+    <div class="section-label">Recently listened</div>
+    <div class="recent-list" id="recent-list"></div>
+  </div>
+
+  <!-- MODE -->
+  <div class="card mode-wrap">
+    <div class="section-label">Mode</div>
+    <div class="mode-grid" id="mode-grid"></div>
+  </div>
+
+  <!-- PRESETS -->
+  <div class="card presets-wrap">
+    <div class="section-label">Presets</div>
+    <div class="preset-list" id="preset-list"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+// Edit these defaults or use the "configure" button in the UI.
+// Values are saved in localStorage and override these defaults.
+const DEFAULT_IP  = '192.168.1.1';
+const DEFAULT_PIN = '1234';
+
+let RADIO = 'http://' + (localStorage.getItem('radio_ip')  ?? DEFAULT_IP);
+let PIN   =              localStorage.getItem('radio_pin') ?? DEFAULT_PIN;
+
+const RECENT_KEY = 'radio_recent';
+const MAX_RECENT  = 8;
+
+// ── SETUP UI ────────────────────────────────────────────
+function openSetup() {
+  const ip  = localStorage.getItem('radio_ip')  ?? DEFAULT_IP;
+  const pin = localStorage.getItem('radio_pin') ?? DEFAULT_PIN;
+  document.getElementById('setup-input-ip').value  = ip;
+  document.getElementById('setup-input-pin').value = pin;
+  document.getElementById('setup-overlay').classList.add('open');
+}
+
+function closeSetup() {
+  document.getElementById('setup-overlay').classList.remove('open');
+}
+
+function saveSetup() {
+  const ip  = document.getElementById('setup-input-ip').value.trim();
+  const pin = document.getElementById('setup-input-pin').value.trim() || '1234';
+  if (!ip) return;
+  localStorage.setItem('radio_ip',  ip);
+  localStorage.setItem('radio_pin', pin);
+  // Reload so all state (RADIO, PIN, session) reinitializes cleanly
+  location.reload();
+}
+
+function updateSetupBar(ip, pin, state) {
+  document.getElementById('setup-device-label').textContent = ip;
+  document.getElementById('setup-sub-label').textContent    =
+    state === 'connected'   ? `PIN ${pin} · connected` :
+    state === 'error'       ? `PIN ${pin} · unreachable` :
+                              `PIN ${pin} · connecting…`;
+  document.getElementById('header-freq').textContent = ip;
+  const ind = document.getElementById('setup-indicator');
+  ind.className = 'setup-indicator' + (state === 'connected' ? ' connected' : state === 'error' ? ' error' : '');
+}
+
+// ── STATE ───────────────────────────────────────────────
+let sid = null;
+let currentVolume = 16;
+let isMuted       = false;
+let isPoweredOn   = false;
+let currentPreset = -1;
+let currentMode   = 0;
+
+const MODES = [
+  { id: 0, label: 'Internet Radio' },
+  { id: 1, label: 'Spotify' },
+  { id: 3, label: 'Music Player' },
+  { id: 4, label: 'DAB' },
+  { id: 5, label: 'FM' },
+  { id: 6, label: 'AUX in' },
+];
+
+const PRESETS = [
+  'Radio Itsy Bitsy','Vibe FM','Digi FM','Europa FM','Magic FM',
+  'ANTENNE BAYERN','One FM','Virgin Radio Romania','ProFM 97.9','Rock FM',
+];
+
+// ── FSAPI ───────────────────────────────────────────────
+async function createSession() {
+  const res  = await fetch(`${RADIO}/fsapi/CREATE_SESSION?pin=${PIN}`);
+  const text = await res.text();
+  const xml  = new DOMParser().parseFromString(text, 'text/xml');
+  sid = xml.querySelector('sessionId')?.textContent;
+}
+
+async function api(path) {
+  if (!sid) await createSession();
+  const sep = path.includes('?') ? '&' : '?';
+  const url = `${RADIO}/fsapi/${path}${sep}pin=${PIN}&sid=${sid}`;
+  const res  = await fetch(url);
+  const text = await res.text();
+  return new DOMParser().parseFromString(text, 'text/xml');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Poll LIST until not FS_NODE_BLOCKED (radio loading from internet)
+async function listWithRetry(maxAttempts = 10, delayMs = 700) {
+  for (let i = 0; i < maxAttempts; i++) {
+    if (i > 0) await sleep(delayMs);
+    const xml    = await api('LIST_GET_NEXT/netRemote.nav.list/-1?maxItems=20');
+    const status = getVal(xml, 'status');
+    if (status === 'FS_OK') return xml;
+    if (status !== 'FS_NODE_BLOCKED') throw new Error(status);
+  }
+  throw new Error('Timeout waiting for results');
+}
+
+function getVal(xml, tag) {
+  return xml.querySelector(tag)?.textContent?.trim() ?? null;
+}
+
+// ── REFRESH ─────────────────────────────────────────────
+async function refreshState() {
+  try {
+    const [power, vol, mute, mode, name, track, status] = await Promise.all([
+      api('GET/netRemote.sys.power'),
+      api('GET/netRemote.sys.audio.volume'),
+      api('GET/netRemote.sys.audio.mute'),
+      api('GET/netRemote.sys.mode'),
+      api('GET/netRemote.play.info.name'),
+      api('GET/netRemote.play.info.text'),
+      api('GET/netRemote.play.status'),
+    ]);
+
+    isPoweredOn   = getVal(power, 'u8') === '1';
+    currentVolume = parseInt(getVal(vol, 'u8') ?? getVal(vol, 'u32') ?? 16);
+    isMuted       = getVal(mute, 'u8') === '1';
+    currentMode   = parseInt(getVal(mode, 'u32') ?? 0);
+
+    const stationName = getVal(name, 'c8_array') ?? '—';
+    const trackText   = getVal(track, 'c8_array') ?? '';
+    const playStatus  = getVal(status, 'u8');
+    const isPlaying   = playStatus === '2' || playStatus === '1';
+
+    document.getElementById('np-station').textContent = stationName;
+    document.getElementById('np-track').textContent   = trackText;
+
+    // signal bars
+    const bars = document.querySelectorAll('.signal-bar');
+    bars.forEach(b => b.classList.toggle('active', isPoweredOn && isPlaying));
+
+    const statusEl = document.getElementById('np-status');
+    if (!isPoweredOn)     { statusEl.textContent = 'standby';    statusEl.className = 'np-status'; }
+    else if (isPlaying)   { statusEl.textContent = 'now playing'; statusEl.className = 'np-status live'; }
+    else                  { statusEl.textContent = 'buffering';  statusEl.className = 'np-status'; }
+
+    document.getElementById('btn-power').className = 'btn-power' + (isPoweredOn ? ' on' : '');
+
+    document.getElementById('vol-slider').value = currentVolume;
+    document.getElementById('vol-display').textContent = currentVolume;
+    document.getElementById('slider-fill').style.width = (currentVolume / 32 * 100) + '%';
+
+    document.getElementById('btn-mute').className = 'btn-mute' + (isMuted ? ' muted' : '');
+
+    updateModeUI();
+    updateSetupBar(localStorage.getItem('radio_ip') ?? DEFAULT_IP, PIN, 'connected');
+  } catch (e) {
+    sid = null;
+    updateSetupBar(localStorage.getItem('radio_ip') ?? DEFAULT_IP, PIN, 'error');
+    showToast('Connection error', 'error');
+  }
+}
+
+// ── POWER / VOLUME / MUTE ───────────────────────────────
+async function togglePower() {
+  const val = isPoweredOn ? 0 : 1;
+  await api(`SET/netRemote.sys.power?value=${val}`);
+  isPoweredOn = !isPoweredOn;
+  document.getElementById('btn-power').className = 'btn-power' + (isPoweredOn ? ' on' : '');
+  if (!isPoweredOn) {
+    document.getElementById('np-status').textContent = 'standby';
+    document.getElementById('np-status').className = 'np-status';
+    document.querySelectorAll('.signal-bar').forEach(b => b.classList.remove('active'));
+  }
+}
+
+let volTimer = null;
+function setVolume(val) {
+  currentVolume = parseInt(val);
+  document.getElementById('vol-display').textContent = val;
+  document.getElementById('slider-fill').style.width = (val / 32 * 100) + '%';
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => api(`SET/netRemote.sys.audio.volume?value=${val}`), 80);
+}
+
+async function toggleMute() {
+  isMuted = !isMuted;
+  await api(`SET/netRemote.sys.audio.mute?value=${isMuted ? 1 : 0}`);
+  document.getElementById('btn-mute').className = 'btn-mute' + (isMuted ? ' muted' : '');
+}
+
+// ── PRESETS ─────────────────────────────────────────────
+async function selectPreset(idx) {
+  currentPreset = idx;
+  await api('SET/netRemote.nav.state?value=1');
+  await api(`SET/netRemote.nav.action.selectPreset?value=${idx}`);
+  saveRecent(PRESETS[idx], PRESETS[idx], -1);
+  updatePresetUI();
+  setTimeout(refreshState, 1500);
+}
+
+function updatePresetUI() {
+  document.querySelectorAll('.preset-btn').forEach(btn =>
+    btn.classList.toggle('active', parseInt(btn.dataset.idx) === currentPreset)
+  );
+}
+
+async function prevPreset() { await selectPreset(Math.max(0, currentPreset - 1)); }
+async function nextPreset() { await selectPreset(Math.min(PRESETS.length - 1, currentPreset + 1)); }
+
+// ── MODE ────────────────────────────────────────────────
+async function setMode(id) {
+  currentMode = id;
+  await api(`SET/netRemote.sys.mode?value=${id}`);
+  updateModeUI();
+  setTimeout(refreshState, 1500);
+}
+
+function updateModeUI() {
+  document.querySelectorAll('.mode-btn').forEach(btn =>
+    btn.classList.toggle('active', parseInt(btn.dataset.mode) === currentMode)
+  );
+}
+
+// ── SEARCH ──────────────────────────────────────────────
+let searchTimer = null;
+let lastQuery   = '';
+
+function onSearchInput() {
+  const q = document.getElementById('search-input').value.trim();
+  document.getElementById('search-clear').style.display = q ? 'block' : 'none';
+  if (!q) { hideSearchResults(); return; }
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => doSearch(q), 400);
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').style.display = 'none';
+  hideSearchResults();
+}
+
+function hideSearchResults() {
+  document.getElementById('search-results').classList.remove('visible');
+  document.getElementById('search-empty').style.display   = 'none';
+  document.getElementById('search-loading').style.display = 'none';
+}
+
+async function doSearch(query) {
+  if (query === lastQuery) return;
+  lastQuery = query;
+
+  document.getElementById('search-loading').style.display = 'block';
+  document.getElementById('search-results').classList.remove('visible');
+  document.getElementById('search-empty').style.display = 'none';
+
+  try {
+    // 1. Reset nav to root: toggle state 0→1
+    await api('SET/netRemote.nav.state?value=0');
+    await sleep(300);
+    await api('SET/netRemote.nav.state?value=1');
+    await sleep(1000);
+    // 2. Navigate to "Stations" (key 2 in root menu)
+    await api('SET/netRemote.nav.action.navigate?value=2');
+    await sleep(500);
+    // 3. List once to confirm position inside Stations (required before next navigate)
+    await api('LIST_GET_NEXT/netRemote.nav.list/-1?maxItems=1');
+    // 4. Set search term
+    await api(`SET/netRemote.nav.searchTerm?value=${query}`);
+    // 5. Navigate to "Search stations" (key 2 in Stations submenu)
+    await api('SET/netRemote.nav.action.navigate?value=2');
+    // 6. Poll until results ready (radio fetches from internet, may block ~1s)
+    const xml   = await listWithRetry();
+    const items = [...xml.querySelectorAll('item')];
+
+    document.getElementById('search-loading').style.display = 'none';
+
+    // only type=1 are playable stations
+    const stations = items
+      .filter(el => el.querySelector('u8')?.textContent === '1')
+      .map(el => ({
+        key:  parseInt(el.getAttribute('key')),
+        name: el.querySelector('c8_array')?.textContent?.trim() ?? 'Unknown',
+      }));
+
+    if (!stations.length) {
+      document.getElementById('search-empty').style.display = 'block';
+      return;
+    }
+
+    const list = document.getElementById('search-results');
+    list.innerHTML = '';
+    stations.forEach(s => {
+      const btn = document.createElement('button');
+      btn.className = 'result-item';
+      btn.innerHTML = `
+        <div class="result-icon">♪</div>
+        <span class="result-name">${escHtml(s.name)}</span>
+        <span class="result-play">PLAY ▶</span>
+      `;
+      btn.onclick = () => playSearchResult(s.name, query, s.key);
+      list.appendChild(btn);
+    });
+    list.classList.add('visible');
+  } catch (e) {
+    document.getElementById('search-loading').style.display = 'none';
+    showToast('Search failed', 'error');
+  }
+}
+
+async function playSearchResult(name, searchTerm, key) {
+  await api(`SET/netRemote.nav.action.selectItem?value=${key}`);
+  saveRecent(name, searchTerm, key);
+  clearSearch();
+  setTimeout(refreshState, 1500);
+  showToast(`Playing ${name}`, 'success');
+}
+
+// ── RECENT ──────────────────────────────────────────────
+function loadRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]'); }
+  catch { return []; }
+}
+
+function saveRecent(name, searchTerm, navKey) {
+  let list = loadRecent().filter(r => r.name !== name); // deduplicate
+  list.unshift({ name, searchTerm, navKey, timestamp: Date.now() });
+  list = list.slice(0, MAX_RECENT);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  renderRecent();
+}
+
+function removeRecent(name) {
+  const list = loadRecent().filter(r => r.name !== name);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  renderRecent();
+}
+
+function relativeTime(ts) {
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff / 60000);
+  if (m < 1)  return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
+function renderRecent() {
+  const list = loadRecent();
+  const el   = document.getElementById('recent-list');
+  el.innerHTML = '';
+
+  if (!list.length) {
+    el.innerHTML = '<div class="recent-empty">Nothing yet — play a station to track it</div>';
+    return;
+  }
+
+  list.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'recent-item';
+    row.innerHTML = `
+      <div class="recent-dot"></div>
+      <span class="recent-name">${escHtml(r.name)}</span>
+      <span class="recent-time">${relativeTime(r.timestamp)}</span>
+      <button class="recent-remove" title="Remove" onclick="event.stopPropagation(); removeRecent('${escAttr(r.name)}')">×</button>
+    `;
+    row.onclick = () => replayRecent(r);
+    el.appendChild(row);
+  });
+}
+
+async function replayRecent(r) {
+  showToast(`Searching ${r.name}…`);
+
+  // If it was a preset, use selectPreset
+  if (r.navKey === -1) {
+    const idx = PRESETS.indexOf(r.name);
+    if (idx !== -1) { await selectPreset(idx); return; }
+  }
+
+  // Otherwise re-search and find by name
+  try {
+    await api('SET/netRemote.nav.state?value=0');
+    await sleep(300);
+    await api('SET/netRemote.nav.state?value=1');
+    await sleep(1000);
+    await api('SET/netRemote.nav.action.navigate?value=2');
+    await sleep(500);
+    await api('LIST_GET_NEXT/netRemote.nav.list/-1?maxItems=1');
+    await api(`SET/netRemote.nav.searchTerm?value=${r.searchTerm}`);
+    await api('SET/netRemote.nav.action.navigate?value=2');
+
+    const xml      = await listWithRetry();
+    const items    = [...xml.querySelectorAll('item')];
+    const match    = items.find(el => el.querySelector('c8_array')?.textContent?.trim() === r.name);
+    const key      = match ? parseInt(match.getAttribute('key')) : r.navKey;
+
+    await api(`SET/netRemote.nav.action.selectItem?value=${key}`);
+    saveRecent(r.name, r.searchTerm, key);
+    setTimeout(refreshState, 1500);
+    showToast(`Playing ${r.name}`, 'success');
+  } catch (e) {
+    showToast('Could not play station', 'error');
+  }
+}
+
+// ── UI BUILD ────────────────────────────────────────────
+function buildUI() {
+  const modeGrid = document.getElementById('mode-grid');
+  MODES.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className    = 'mode-btn';
+    btn.dataset.mode = m.id;
+    btn.textContent  = m.label;
+    btn.onclick      = () => setMode(m.id);
+    modeGrid.appendChild(btn);
+  });
+
+  const presetList = document.getElementById('preset-list');
+  PRESETS.forEach((name, idx) => {
+    const btn = document.createElement('button');
+    btn.className   = 'preset-btn';
+    btn.dataset.idx = idx;
+    btn.innerHTML   = `<span class="preset-num">${String(idx+1).padStart(2,'0')}</span>${name}`;
+    btn.onclick     = () => selectPreset(idx);
+    presetList.appendChild(btn);
+  });
+}
+
+// ── TOAST ───────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, 2800);
+}
+
+// ── HELPERS ─────────────────────────────────────────────
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/'/g, "\\'");
+}
+
+// ── INIT ────────────────────────────────────────────────
+async function init() {
+  const ip  = localStorage.getItem('radio_ip')  ?? DEFAULT_IP;
+  const pin = localStorage.getItem('radio_pin') ?? DEFAULT_PIN;
+  updateSetupBar(ip, pin, 'connecting');
+
+  buildUI();
+  renderRecent();
+
+  // First launch: no IP configured → open setup modal instead of connecting
+  if (!localStorage.getItem('radio_ip')) {
+    openSetup();
+    updateSetupBar(DEFAULT_IP, DEFAULT_PIN, 'error');
+    return;
+  }
+
+  await createSession();
+  await refreshState();
+  setInterval(refreshState, 5000);
+  setInterval(renderRecent, 60000);
+}
+
+init();
+</script>
+</body>
+</html>
